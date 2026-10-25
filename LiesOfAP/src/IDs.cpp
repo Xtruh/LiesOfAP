@@ -1086,6 +1086,7 @@ namespace ID
 			{L"Ch05_ItemSpot64", {281}},
 			{L"Ch05_ItemSpot75", {282}},
 			{L"Antonia_E04", {283}},
+			{L"Ch05_ItemSpot07", {1107}},
 		};
 
 		std::map<std::wstring, std::vector<int>> Ch06 =
@@ -1231,6 +1232,7 @@ namespace ID
 			{L"Npc-LV_Outer_Exhibition_DSN-71", {420}},
 			{L"Ch07_ItemSpot63", {421}},
 			{L"Ch06_ItemSpot56", {422, 423}},
+			{L"Ch07_ItemSpot76", {1108}},
 		};
 
 		std::map<std::wstring, std::vector<int>> Ch08 =
@@ -1313,6 +1315,7 @@ namespace ID
 			{L"Npc-LV_Outer_Grave_DSN-113", {500, 501}},
 			{L"Ch08_ItemSpot15", {743}},
 			{L"Ch08_ItemSpot07", {1104}},
+			{L"Ch08_ItemSpot61", {1109}},
 		};
 
 		std::map<std::wstring, std::vector<int>> Ch09 =
@@ -1894,6 +1897,8 @@ namespace ID
 			{L"Npc-LV_Winter_Sea_DSN-56", {1068}},
 			{L"DLC_CH04_ItemSpot23", {1105}},
 			{L"DLC_CH04_ItemSpot29", {1106}},
+			{L"DLC_CH04_ItemSpot24", {1110}},
+			{L"DLC_CH04_ItemSpot25", {1111}},
 		};
 
 		std::map<std::wstring, std::vector<int>> DLCCh05 =

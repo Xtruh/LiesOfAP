@@ -22,6 +22,8 @@ int source = static_cast<int>(std::time(nullptr));
 const std::string game_name("Lies Of P");
 const std::string cert_store("ue4ss/Mods/LiesOfAP/dlls/cacert.pem");
 const int itemsPerUpdate = 10;
+std::string seed = "";
+int slot = -1;
 bool init = false;
 bool dc = false;
 int lastReceivedIndex = -1;
@@ -35,10 +37,11 @@ int prevErgo = -1;
 int partialRings = 0;
 int toAdd = 0;
 int goal_id = 740; // Simon Manus Goal
-std::bitset<2> bossFlags{0b00}; // main 0 dlc 1
+std::bitset<2> bossFlags{ 0b00 }; // main 0 dlc 1
 std::set<int64_t> sent_ids;
 std::set<int64_t> toResend;
 std::queue<APClient::NetworkItem> receivedItems;
+std::queue<APClient::PrintJSONArgs> receivedMessages;
 
 
 std::wstring EncodeSaveName()
@@ -46,10 +49,7 @@ std::wstring EncodeSaveName()
 	// Format: {Seed},{slot},{lastReceivedIndex},{dlcRequired},{bossFlags}
 	std::wstringstream stream;
 
-	if (!ap)
-		return L"";
-
-	stream << StringOps::s2ws(ap->get_seed()) << L',' << ap->get_player_number() << L',' << lastReceivedIndex << L','<< dlcRequired << L',' << bossFlags;
+	stream << StringOps::s2ws(seed) << L',' << slot << L',' << lastReceivedIndex << L',' << dlcRequired << L',' << bossFlags;
 
 	return stream.str();
 }
@@ -119,6 +119,8 @@ void Client::Connect(const std::string uri, const std::string slotname, const st
 		delete ap;
 	}
 	lastReceivedIndex = -1;
+	seed = "";
+	slot = -1;
 	init = false;
 	dc = true;
 	dlcRequired = 0;
@@ -136,18 +138,22 @@ void Client::Connect(const std::string uri, const std::string slotname, const st
 	ap->set_room_info_handler([slotname, password]()
 		{
 			int items_handling = 0b111;
-			APClient::Version version{ 0, 6, 6 };
+			APClient::Version version{ 0, 6, 8 };
 
 			ap->ConnectSlot(slotname, password, items_handling, {}, version);
 		});
 	ap->set_slot_connected_handler([](const json& slot_data)
 		{
+			seed = ap->get_seed();
+			slot = ap->get_player_number();
 			auto saveData = SplitSaveName(GameData::GetSaveName());
 			if (saveData.size() >= 3)
 			{
 				if ((StringOps::ws2s(saveData[0]) != ap->get_seed()) || std::stoi(saveData[1]) != ap->get_player_number())
 				{
-					Output::send(STR("Slot mismatch load correct save, disconnecting"));
+					auto message = STR("Slot mismatch load correct save, disconnecting");
+					Output::send(message);
+					GameData::PrintToConsole(message);
 					init = true;
 					return;
 				}
@@ -291,13 +297,7 @@ void Client::Connect(const std::string uri, const std::string slotname, const st
 		});
 	ap->set_print_json_handler([](const APClient::PrintJSONArgs& args)
 		{
-			std::string plain_text = ap->render_json(args.data);
-			std::string markdown_text = ProcessMessageText(args);
-
-			Output::send(STR("p: {}\n"), StringOps::s2ws(plain_text));
-			Output::send(STR("m: {}\n"), StringOps::s2ws(markdown_text));
-
-			GameData::PrintToConsole(StringOps::s2ws(markdown_text), StringOps::s2ws(plain_text));
+			receivedMessages.push(args);
 		});
 	ap->set_bounced_handler([](const json& data)
 		{
@@ -355,9 +355,15 @@ void Client::SendCheck(int64_t id)
 	if (goal_id < 0)
 	{
 		if (id == std::abs(goal_id))
+		{
 			bossFlags[0] = true;
+			GameData::SetSaveName(EncodeSaveName());
+		}
 		if (id == 1099)
+		{
 			bossFlags[1] = true;
+			GameData::SetSaveName(EncodeSaveName());
+		}
 		if (bossFlags == 0b11)
 			SendGoal();
 	}
@@ -591,6 +597,22 @@ void Client::PollServer()
 
 	if (indexChanged)
 		GameData::SetSaveName(EncodeSaveName());
+
+	for (int i = 0; i < itemsPerUpdate; i++)
+	{
+		if (receivedMessages.empty()) break;
+
+		auto args = receivedMessages.front();
+
+		std::string plain_text = ap->render_json(args.data);
+		std::string markdown_text = ProcessMessageText(args);
+
+		Output::send(STR("p: {}\n"), StringOps::s2ws(plain_text));
+		Output::send(STR("m: {}\n"), StringOps::s2ws(markdown_text));
+
+		GameData::PrintToConsole(StringOps::s2ws(markdown_text), StringOps::s2ws(plain_text));
+		receivedMessages.pop();
+	}
 
 }
 
